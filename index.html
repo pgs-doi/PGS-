@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>График разработчиков</title>
+<style>
+:root{
+  --bg:#1a1a1a;
+  --panel:#242424;
+  --panel-2:#2d2d2d;
+  --border:#383838;
+  --border-2:#4a4a4a;
+  --text:#e0e0e0;
+  --muted:#8a8a8a;
+  --accent:#4a7fc1;
+  --accent-hover:#5a8fd1;
+  --danger:#c85555;
+  --off:#6a6a6a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.4;
+}
+#globalError{display:none;background:#5a1f1f;color:#fff;padding:10px 16px;font:13px/1.4 monospace;border-bottom:1px solid #7a2a2a}
+
+/* Шапка */
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.logo{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-weight:700;font-size:14px}
+.brand h1{margin:0;font-size:16px;font-weight:600}
+.brand p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+
+.tabs{display:flex;gap:4px;background:var(--panel-2);padding:4px;border-radius:8px;border:1px solid var(--border)}
+.tab{border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit;transition:.15s;white-space:nowrap}
+.tab:hover{color:var(--text);background:#333}
+.tab.active{background:var(--accent);color:#fff}
+.tab.admin-only{display:none}
+body.is-admin .tab.admin-only{display:inline-block}
+
+.auth{display:flex;align-items:center;gap:10px}
+body.is-admin #loginBtn{display:none}
+#adminInfo{display:none;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--text);background:var(--panel-2);border:1px solid var(--border);padding:6px 10px;border-radius:8px}
+body.is-admin #adminInfo{display:flex}
+.dot{width:8px;height:8px;border-radius:50%;background:#5a9e5a}
+
+/* Кнопки */
+.btn{border:1px solid var(--border-2);background:var(--panel-2);color:var(--text);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;font-family:inherit;transition:.15s}
+.btn:hover{background:#333;border-color:#5a5a5a}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn-ghost{background:transparent}
+.btn-danger{background:transparent;border-color:#6a3030;color:#e08080}
+.btn-danger:hover{background:#3a2020;border-color:#7a3838}
+.btn-sm{padding:5px 10px;font-size:12px;border-radius:5px}
+
+/* Контент */
+main{padding:20px;max-width:1400px;margin:0 auto}
+.view{display:none}
+.view.active{display:block}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px}
+.panel-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.panel-head h2{margin:0;font-size:15px;font-weight:600}
+.nav-arrow{width:32px;height:32px;border-radius:6px;border:1px solid var(--border-2);background:var(--panel-2);color:var(--text);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;line-height:1}
+.nav-arrow:hover{background:#333}
+.hint{font-size:12px;color:var(--muted);margin-left:auto}
+.hint.locked{color:#b8935a}
+
+/* Таблица */
+.table-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--border)}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:860px;background:var(--panel)}
+thead th{background:var(--panel-2);padding:10px 8px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;text-align:center;border-bottom:1px solid var(--border)}
+thead th.dev-col{text-align:left;padding-left:14px;min-width:200px}
+thead th .wd{display:block;font-size:12px;color:var(--text);text-transform:none;letter-spacing:0}
+thead th .dt{display:block;font-size:11px;color:var(--muted);font-weight:500;margin-top:2px;text-transform:none;letter-spacing:0}
+thead th.today{background:#2f3a4a}
+thead th.today .wd{color:#9dc0ff}
+
+tbody th.dev-cell{text-align:left;padding:10px 12px;background:var(--panel);border-bottom:1px solid var(--border);font-weight:normal}
+tbody tr:last-child th.dev-cell{border-bottom:0}
+.dev-cell-inner{display:flex;align-items:center;gap:10px}
+.avatar{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff;flex-shrink:0}
+.dev-meta{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.dev-meta b{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-meta small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+td.cell{padding:5px;border-bottom:1px solid var(--border);border-left:1px solid var(--border);text-align:center}
+td.cell.today{background:rgba(74,127,193,.08)}
+tbody tr:last-child td.cell{border-bottom:0}
+
+.cell-btn{width:100%;min-height:48px;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-family:inherit;padding:4px;transition:.15s}
+.cell-btn small{font-size:10.5px;color:var(--muted);font-weight:500}
+.cell-btn .time{font-size:12px;font-weight:600;line-height:1.15}
+.cell-btn .off-label{font-size:12px;color:var(--muted);font-style:italic}
+.cell-btn .empty-mark{color:#555;font-size:16px}
+.cell-btn.work{background:#2a3a4a;border-color:#3a4a5a}
+.cell-btn.work .time{color:#9dc0ff}
+.cell-btn.off-day{background:#2a2a2a;border-color:#383838}
+.cell-btn.off-day .off-label{color:#8a8a8a}
+.cell-btn.empty:hover{border-color:var(--border-2);background:#2a2a2a}
+body.is-admin .cell-btn:hover{border-color:var(--accent)}
+.cell-btn.override{border-color:#b8935a}
+.cell-btn.override.work{background:#3a3220;border-color:#b8935a}
+.cell-btn.override.work .time{color:#e0c080}
+.cell-btn.override.off-day{background:#332a1a;border-color:#b8935a}
+
+.empty{padding:30px;text-align:center;color:var(--muted);font-size:13px}
+.empty b{color:var(--text);display:block;margin-bottom:4px;font-size:14px}
+
+/* Карточки разработчиков */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px}
+.card-head{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.card .avatar{width:40px;height:40px;font-size:14px;border-radius:8px}
+.card h3{margin:0 0 2px;font-size:14px;font-weight:600}
+.card .role{font-size:12px;color:var(--muted)}
+.card-meta{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;padding-top:10px;border-top:1px solid var(--border)}
+.card-meta .row{display:flex;justify-content:space-between;gap:8px}
+.card-meta .row b{color:var(--text);font-weight:500}
+.days-list{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+.day-chip{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;font-size:10px;font-weight:600;border-radius:4px;background:#2a2a2a;color:#555;border:1px solid #383838}
+.day-chip.on{background:#2a3a4a;color:#9dc0ff;border-color:#3a4a5a}
+
+/* Админ */
+.admin-grid{display:grid;gap:14px}
+.admin-block{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+.admin-block h3{margin:0 0 4px;font-size:14px;font-weight:600}
+.admin-block .desc{margin:0 0 14px;font-size:12.5px;color:var(--muted)}
+.form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+label.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:500}
+input[type="text"],input[type="password"],input[type="time"],input[type="color"]{
+  background:#1e1e1e;border:1px solid var(--border-2);color:var(--text);
+  padding:8px 11px;border-radius:6px;font-size:13px;font-family:inherit;outline:none;transition:.15s;
+}
+input[type="text"]:focus,input[type="password"]:focus,input[type="time"]:focus{border-color:var(--accent)}
+input[type="color"]{padding:2px;width:44px;height:36px;cursor:pointer;border-radius:6px}
+input[type="time"]{width:120px}
+.grow{flex:1;min-width:160px}
+
+.days-picker{display:flex;gap:5px;flex-wrap:wrap}
+.day-toggle{position:relative}
+.day-toggle input{position:absolute;opacity:0;pointer-events:none}
+.day-toggle span{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:6px;background:var(--panel-2);border:1px solid var(--border-2);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:.15s;user-select:none}
+.day-toggle span:hover{border-color:var(--accent)}
+.day-toggle input:checked + span{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.dev-list{display:flex;flex-direction:column;gap:8px}
+.dev-row{display:flex;align-items:center;gap:12px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.dev-row .avatar{width:36px;height:36px}
+.dev-row .info{flex:1;min-width:0}
+.dev-row .info b{font-size:13px;display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-row .info small{font-size:11.5px;color:var(--muted)}
+.dev-row .actions{display:flex;gap:6px}
+
+.danger-zone{border-color:#4a2828}
+.danger-zone h3{color:#e08080}
+
+/* Модальные окна */
+.modal{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100;background:rgba(0,0,0,.7);display:none;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto}
+.modal.show{display:flex}
+.modal-box{background:var(--panel);border:1px solid var(--border-2);border-radius:10px;padding:22px;width:100%;max-width:480px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.modal-box h3{margin:0 0 4px;font-size:16px;font-weight:600}
+.modal-box .sub{margin:0 0 18px;font-size:12.5px;color:var(--muted)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+
+.error{color:#e08080;font-size:12.5px;margin-top:8px;min-height:16px;font-weight:500}
+
+.field-group{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field-group > label{font-size:12.5px;color:var(--muted);font-weight:500}
+
+.radio-row{display:flex;gap:8px;flex-wrap:wrap}
+.radio-btn{flex:1;min-width:120px;border:1px solid var(--border-2);background:var(--panel-2);color:var(--text);padding:10px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;font-weight:500;text-align:center;transition:.15s}
+.radio-btn:hover{background:#333}
+.radio-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.time-pair{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+
+/* Тост */
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#333;border:1px solid #4a4a4a;color:var(--text);padding:10px 18px;border-radius:6px;font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:.25s;z-index:200}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:720px){
+  .topbar{padding:10px 14px;gap:10px}
+  .brand p{display:none}
+  .tabs{order:3;width:100%;justify-content:center}
+  .tab{padding:7px 10px;font-size:12.5px}
+  main{padding:14px}
+  .panel{padding:12px}
+  .modal{padding:14px}
+  .modal-box{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<div id="globalError"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">GR</div>
+    <div>
+      <h1>График разработчиков</h1>
+      <p>Планирование смен команды</p>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-view="schedule">График</button>
+    <button class="tab" data-view="devs">Разработчики</button>
+    <button class="tab admin-only" data-view="admin">Админ-кабинет</button>
+  </nav>
+  <div class="auth">
+    <button id="loginBtn" class="btn btn-primary">Войти как админ</button>
+    <div id="adminInfo">
+      <span class="dot"></span> Администратор
+      <button id="logoutBtn" class="btn btn-ghost btn-sm">Выйти</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="view-schedule" class="view active">
+    <div class="panel">
+      <div class="panel-head">
+        <button class="nav-arrow" id="prevWeek">‹</button>
+        <h2 id="weekLabel">—</h2>
+        <button class="nav-arrow" id="nextWeek">›</button>
+        <button class="btn btn-sm" id="todayWeek">Текущая неделя</button>
+        <span class="hint" id="scheduleHint"></span>
+      </div>
+      <div class="table-wrap"><table id="scheduleTable"></table></div>
+    </div>
+  </section>
+
+  <section id="view-devs" class="view">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Команда разработчиков</h2>
+        <span class="hint" id="devsHint"></span>
+      </div>
+      <div class="cards" id="devCards"></div>
+    </div>
+  </section>
+
+  <section id="view-admin" class="view">
+    <div class="admin-grid">
+      <div class="admin-block">
+        <h3>Добавить разработчика</h3>
+        <p class="desc">Укажите рабочие дни недели и время работы — они автоматически появятся в графике.</p>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="form-row">
+            <label class="field grow" style="flex:1;min-width:180px">
+              <span>Имя и фамилия</span>
+              <input type="text" id="newName" placeholder="Например, Иван Иванов" maxlength="40">
+            </label>
+            <label class="field grow" style="flex:1;min-width:180px">
+              <span>Должность</span>
+              <input type="text" id="newRole" placeholder="Frontend-разработчик" maxlength="40">
+            </label>
+            <label class="field">
+              <span>Цвет</span>
+              <input type="color" id="newColor" value="#4a7fc1">
+            </label>
+          </div>
+          <div>
+            <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:500">Рабочие дни</div>
+            <div class="days-picker" id="newDaysPicker"></div>
+          </div>
+          <div>
+            <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:500">Рабочее время</div>
+            <div class="time-pair">
+              <label class="field">
+                <span>С</span>
+                <input type="time" id="newStart" value="09:00">
+              </label>
+              <label class="field">
+                <span>По</span>
+                <input type="time" id="newEnd" value="18:00">
+              </label>
+            </div>
+          </div>
+          <div>
+            <button class="btn btn-primary" id="addDevBtn">Добавить разработчика</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-block">
+        <h3>Управление разработчиками</h3>
+        <p class="desc">Изменяйте дни, время и данные сотрудников.</p>
+        <div class="dev-list" id="adminDevList"></div>
+      </div>
+
+      <div class="admin-block danger-zone">
+        <h3>Опасная зона</h3>
+        <p class="desc">Действия нельзя отменить.</p>
+        <div class="form-row">
+          <button class="btn btn-danger" id="clearOverridesBtn">Сбросить ручные изменения графика</button>
+          <button class="btn btn-danger" id="resetAllBtn">Удалить всё</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Модальное окно входа -->
+<div class="modal" id="loginModal">
+  <div class="modal-box">
+    <h3>Вход в админ-кабинет</h3>
+    <p class="sub">Введите пароль администратора для управления разработчиками и графиком.</p>
+    <input type="password" id="passInput" placeholder="Пароль" inputmode="numeric" style="width:100%">
+    <div class="error" id="loginError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="cancelLogin">Отмена</button>
+      <button class="btn btn-primary" id="submitLogin">Войти</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно редактирования смены -->
+<div class="modal" id="editorModal">
+  <div class="modal-box">
+    <h3 id="editorTitle">Смена</h3>
+    <p class="sub" id="editorSub">Настройте смену для сотрудника.</p>
+
+    <div class="field-group">
+      <label>Тип дня</label>
+      <div class="radio-row">
+        <button type="button" class="radio-btn" data-mode="work" id="modeWork">Рабочий день</button>
+        <button type="button" class="radio-btn" data-mode="off" id="modeOff">Выходной</button>
+      </div>
+    </div>
+
+    <div class="field-group" id="timeGroup">
+      <label>Рабочее время</label>
+      <div class="time-pair">
+        <label class="field">
+          <span>С</span>
+          <input type="time" id="editStart" value="09:00">
+        </label>
+        <label class="field">
+          <span>По</span>
+          <input type="time" id="editEnd" value="18:00">
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="resetOverrideBtn" type="button" style="margin-right:auto">Сбросить к графику разработчика</button>
+      <button class="btn btn-ghost" id="closeEditor" type="button">Отмена</button>
+      <button class="btn btn-primary" id="saveShift" type="button">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно редактирования разработчика -->
+<div class="modal" id="editDevModal">
+  <div class="modal-box">
+    <h3>Редактирование разработчика</h3>
+    <p class="sub">Изменения применятся ко всем рабочим дням по умолчанию.</p>
+
+    <div class="form-row">
+      <label class="field grow" style="flex:1;min-width:180px">
+        <span>Имя и фамилия</span>
+        <input type="text" id="editName" maxlength="40">
+      </label>
+      <label class="field">
+        <span>Цвет</span>
+        <input type="color" id="editColor" value="#4a7fc1">
+      </label>
+    </div>
+    <div class="form-row" style="margin-top:12px">
+      <label class="field grow" style="flex:1;min-width:180px">
+        <span>Должность</span>
+        <input type="text" id="editRole" maxlength="40">
+      </label>
+    </div>
+
+    <div style="margin-top:14px">
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:500">Рабочие дни</div>
+      <div class="days-picker" id="editDaysPicker"></div>
+    </div>
+
+    <div style="margin-top:14px">
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:500">Рабочее время</div>
+      <div class="time-pair">
+        <label class="field">
+          <span>С</span>
+          <input type="time" id="editDevStart" value="09:00">
+        </label>
+        <label class="field">
+          <span>По</span>
+          <input type="time" id="editDevEnd" value="18:00">
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="cancelEditDev" type="button">Отмена</button>
+      <button class="btn btn-primary" id="saveEditDev" type="button">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ====== КОНФИГ ====== */
+var ADMIN_PASSWORD = '022797';
+var STORE_KEY = 'dev_schedule_v3';
+var WEEKDAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+
+/* ====== ХРАНИЛИЩЕ ====== */
+var storage = {
+  get: function(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set: function(k,v){ try { localStorage.setItem(k,v); return true; } catch(e){ return false; } },
+  remove: function(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+var sess = {
+  get: function(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } },
+  set: function(k,v){ try { sessionStorage.setItem(k,v); } catch(e){} }
+};
+
+window.addEventListener('error', function(e){
+  var b = document.getElementById('globalError');
+  if (b) { b.style.display='block'; b.textContent = 'Ошибка: ' + (e.message || 'что-то пошло не так'); }
+});
+
+/* ====== УТИЛИТЫ ====== */
+function $(s){ return document.querySelector(s); }
+function $$(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+  });
+}
+function initials(name){
+  var p = String(name || '').trim().split(/\s+/);
+  return ((p[0] ? p[0].charAt(0) : '?') + (p[1] ? p[1].charAt(0) : '')).toUpperCase();
+}
+function pad2(n){ return n < 10 ? '0'+n : ''+n; }
+function dateKey(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+function getMonday(date){
+  var d = new Date(date);
+  var day = (d.getDay()+6)%7; // 0=Пн ... 6=Вс
+  d.setDate(d.getDate()-day);
+  d.setHours(0,0,0,0);
+  return d;
+}
+function formatDateRu(key){
+  var p = key.split('-');
+  try {
+    return new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'})
+      .format(new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10)));
+  } catch(e){ return key; }
+}
+function formatDayRu(key){
+  var p = key.split('-');
+  try {
+    return new Intl.DateTimeFormat('ru-RU',{weekday:'long'})
+      .format(new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10)));
+  } catch(e){ return ''; }
+}
+function todayIsoKey(){ return dateKey(new Date()); }
+
+var toastTimer;
+function toast(msg){
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
+}
+function closestClass(el, cls){
+  while (el && el.nodeType === 1){
+    if (el.classList && el.classList.contains(cls)) return el;
+    el = el.parentNode;
+  }
+  return null;
+}
+function showModal(id){ var m=document.getElementById(id); if(m) m.classList.add('show'); }
+function hideModal(id){ var m=document.getElementById(id); if(m) m.classList.remove('show'); }
+function emptyDays(){ return [false,false,false,false,false,false,false]; }
+
+/* ====== СОСТОЯНИЕ ====== */
+function emptyState(){ return { developers: [], overrides: {} }; }
+
+function normalizeDev(d){
+  if (!d) return null;
+  var days = d.workDays;
+  if (!days || days.length !== 7) days = emptyDays();
+  return {
+    id: d.id || uid(),
+    name: d.name || '',
+    role: d.role || '',
+    color: d.color || '#4a7fc1',
+    workDays: days.slice(0,7),
+    startTime: d.startTime || '09:00',
+    endTime: d.endTime || '18:00'
+  };
+}
+
+function loadState(){
+  var raw = storage.get(STORE_KEY);
+  if (raw){
+    try {
+      var p = JSON.parse(raw);
+      if (p && Array.isArray(p.developers)){
+        return {
+          developers: p.developers.map(normalizeDev).filter(Boolean),
+          overrides: (p.overrides && typeof p.overrides === 'object') ? p.overrides : {}
+        };
+      }
+    } catch(e){ console.warn('Не удалось прочитать сохранённые данные:', e); }
+  }
+  return emptyState();
+}
+function saveState(){ storage.set(STORE_KEY, JSON.stringify(state)); }
+
+var state = loadState();
+var isAdmin = sess.get('ds_admin') === '1';
+var weekOffset = 0;
+var editing = null; // { devId, date }
+var editingDevId = null;
+
+/* ====== РЕНДЕР: ГРАФИК ====== */
+function renderDaysPicker(container, days, onToggle){
+  var html = '';
+  for (var i = 0; i < 7; i++){
+    var id = 'dp_' + i + '_' + Math.random().toString(36).slice(2,6);
+    html += '<label class="day-toggle">' +
+      '<input type="checkbox" data-day="' + i + '"' + (days[i] ? ' checked' : '') + '>' +
+      '<span>' + WEEKDAYS[i] + '</span>' +
+      '</label>';
+  }
+  container.innerHTML = html;
+  if (onToggle){
+    container.addEventListener('change', function(e){
+      var cb = e.target;
+      if (cb && cb.getAttribute('data-day') != null){
+        onToggle(parseInt(cb.getAttribute('data-day'),10), cb.checked);
+      }
+    });
+  }
+}
+
+function readDays(container){
+  var days = emptyDays();
+  var cbs = container.querySelectorAll('input[type="checkbox"]');
+  for (var i = 0; i < cbs.length; i++){
+    var idx = parseInt(cbs[i].getAttribute('data-day'),10);
+    if (!isNaN(idx) && idx >= 0 && idx < 7) days[idx] = cbs[i].checked;
+  }
+  return days;
+}
+
+function getOverride(dateK, devId){
+  var day = state.overrides[dateK];
+  if (!day) return null;
+  var o = day[devId];
+  return o || null;
+}
+
+function getCellInfo(dateK, weekdayIdx, dev){
+  var ov = getOverride(dateK, dev.id);
+  if (ov){
+    if (ov.type === 'off') return { type:'off', override:true };
+    if (ov.type === 'work') return { type:'work', override:true, start:ov.start, end:ov.end };
+  }
+  if (dev.workDays[weekdayIdx]){
+    return { type:'work', override:false, start:dev.startTime, end:dev.endTime };
+  }
+  return { type:'empty' };
+}
+
+function renderSchedule(){
+  var monday = getMonday(new Date());
+  monday.setDate(monday.getDate() + weekOffset * 7);
+  var days = [];
+  for (var i = 0; i < 7; i++){
+    var d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    days.push(d);
+  }
+
+  var fmt = new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'short'});
+  $('#weekLabel').textContent = fmt.format(days[0]) + ' — ' + fmt.format(days[6]) + ' ' + days[6].getFullYear();
+
+  var todayK = todayIsoKey();
+  var html = '<thead><tr><th class="dev-col">Разработчик</th>';
+  for (var i = 0; i < days.length; i++){
+    var isT = dateKey(days[i]) === todayK;
+    html += '<th class="' + (isT ? 'today' : '') + '">' +
+      '<span class="wd">' + WEEKDAYS[i] + '</span>' +
+      '<span class="dt">' + fmt.format(days[i]) + '</span></th>';
+  }
+  html += '</tr></thead><tbody>';
+
+  if (state.developers.length === 0){
+    html += '<tr><td colspan="8" class="empty">' +
+      '<b>Пока никого нет</b>' +
+      (isAdmin ? 'Добавьте первого разработчика в админ-кабинете.' : 'Войдите как администратор, чтобы добавить сотрудников.') +
+      '</td></tr>';
+  }
+
+  for (var di = 0; di < state.developers.length; di++){
+    var dev = state.developers[di];
+    html += '<tr><th class="dev-cell"><div class="dev-cell-inner">' +
+      '<span class="avatar" style="background:' + esc(dev.color) + '">' + esc(initials(dev.name)) + '</span>' +
+      '<span class="dev-meta"><b>' + esc(dev.name) + '</b><small>' + esc(dev.role || '—') + '</small></span>' +
+      '</div></th>';
+
+    for (var dj = 0; dj < days.length; dj++){
+      var k = dateKey(days[dj]);
+      var info = getCellInfo(k, dj, dev);
+      var isT2 = k === todayK;
+
+      var btnCls = 'cell-btn';
+      var inner = '';
+      if (info.type === 'work'){
+        btnCls += ' work' + (info.override ? ' override' : '');
+        inner = '<span class="time">' + esc(info.start) + '–' + esc(info.end) + '</span>' +
+                (info.override ? '<small>изменено</small>' : '');
+      } else if (info.type === 'off'){
+        btnCls += ' off-day' + (info.override ? ' override' : '');
+        inner = '<span class="off-label">Выходной</span>' +
+                (info.override ? '<small>изменено</small>' : '');
+      } else {
+        btnCls += ' empty';
+        inner = '<span class="empty-mark">—</span>';
+      }
+
+      html += '<td class="cell ' + (isT2 ? 'today' : '') + '">' +
+        '<button type="button" class="' + btnCls + '" data-dev="' + esc(dev.id) + '" data-date="' + k + '" data-wd="' + dj + '">' +
+        inner + '</button></td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  $('#scheduleTable').innerHTML = html;
+
+  var hint = $('#scheduleHint');
+  if (isAdmin){
+    hint.textContent = 'Режим администратора — нажмите на ячейку, чтобы задать смену';
+    hint.classList.remove('locked');
+  } else {
+    hint.textContent = 'Просмотр. Изменять график может только администратор';
+    hint.classList.add('locked');
+  }
+}
+
+/* ====== РЕНДЕР: СПИСОК РАЗРАБОТЧИКОВ ====== */
+function renderDevs(){
+  var box = $('#devCards');
+  if (state.developers.length === 0){
+    box.innerHTML = '<div class="empty" style="grid-column:1/-1"><b>Список пуст</b>' +
+      (isAdmin ? 'Добавьте разработчиков в админ-кабинете.' : 'Войдите как администратор, чтобы добавить сотрудников.') +
+      '</div>';
+    $('#devsHint').textContent = 'Всего: 0';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < state.developers.length; i++){
+    var d = state.developers[i];
+    var dayChips = '';
+    for (var j = 0; j < 7; j++){
+      dayChips += '<span class="day-chip' + (d.workDays[j] ? ' on' : '') + '">' + WEEKDAYS[j] + '</span>';
+    }
+    var workDaysCount = d.workDays.filter(Boolean).length;
+    html += '<div class="card">' +
+      '<div class="card-head">' +
+        '<span class="avatar" style="background:' + esc(d.color) + '">' + esc(initials(d.name)) + '</span>' +
+        '<div style="min-width:0">' +
+          '<h3>' + esc(d.name) + '</h3>' +
+          '<div class="role">' + esc(d.role || 'Должность не указана') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card-meta">' +
+        '<div class="row"><span>Рабочие дни</span><span class="days-list">' + dayChips + '</span></div>' +
+        '<div class="row"><span>Рабочее время</span><b>' + esc(d.startTime) + '–' + esc(d.endTime) + '</b></div>' +
+        '<div class="row"><span>Дней в неделю</span><b>' + workDaysCount + '</b></div>' +
+      '</div>' +
+    '</div>';
+  }
+  box.innerHTML = html;
+  $('#devsHint').textContent = 'Всего: ' + state.developers.length;
+}
+
+/* ====== РЕНДЕР: АДМИН ====== */
+function renderAdmin(){
+  var list = $('#adminDevList');
+  if (state.developers.length === 0){
+    list.innerHTML = '<div class="empty" style="padding:20px">Список пуст. Добавьте первого разработчика.</div>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < state.developers.length; i++){
+    var d = state.developers[i];
+    var workDaysCount = d.workDays.filter(Boolean).length;
+    html += '<div class="dev-row">' +
+      '<span class="avatar" style="background:' + esc(d.color) + '">' + esc(initials(d.name)) + '</span>' +
+      '<div class="info">' +
+        '<b>' + esc(d.name) + '</b>' +
+        '<small>' + esc(d.role || 'Должность не указана') +
+        ' · ' + workDaysCount + ' дн./нед. · ' + esc(d.startTime) + '–' + esc(d.endTime) + '</small>' +
+      '</div>' +
+      '<div class="actions">' +
+        '<button type="button" class="btn btn-sm" data-action="edit" data-id="' + esc(d.id) + '">Изменить</button>' +
+        '<button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="' + esc(d.id) + '">Удалить</button>' +
+      '</div>' +
+    '</div>';
+  }
+  list.innerHTML = html;
+}
+
+function renderAll(){ renderSchedule(); renderDevs(); renderAdmin(); }
+
+/* ====== НАВИГАЦИЯ ====== */
+function switchView(name){
+  if (name === 'admin' && !isAdmin){ openLogin(); return; }
+  $$('.view').forEach(function(v){ v.classList.remove('active'); });
+  var t = document.getElementById('view-' + name);
+  if (t) t.classList.add('active');
+  $$('.tab').forEach(function(tab){
+    if (tab.getAttribute('data-view') === name) tab.classList.add('active');
+    else tab.classList.remove('active');
+  });
+}
+$$('.tab').forEach(function(tab){
+  tab.addEventListener('click', function(){ switchView(tab.getAttribute('data-view')); });
+});
+
+/* ====== АВТОРИЗАЦИЯ ====== */
+function openLogin(){
+  var inp = $('#passInput');
+  inp.value = '';
+  $('#loginError').textContent = '';
+  showModal('loginModal');
+  setTimeout(function(){ inp.focus(); }, 80);
+}
+function tryLogin(){
+  var val = $('#passInput').value.trim();
+  if (val === ADMIN_PASSWORD){
+    hideModal('loginModal');
+    setAdmin(true);
+    toast('Вы вошли как администратор');
+    switchView('admin');
+  } else {
+    $('#loginError').textContent = 'Неверный пароль. Попробуйте ещё раз.';
+    $('#passInput').value = '';
+    $('#passInput').focus();
+  }
+}
+function setAdmin(v){
+  isAdmin = !!v;
+  sess.set('ds_admin', v ? '1' : '0');
+  document.body.classList.toggle('is-admin', !!v);
+  renderAll();
+}
+$('#loginBtn').addEventListener('click', openLogin);
+$('#submitLogin').addEventListener('click', tryLogin);
+$('#cancelLogin').addEventListener('click', function(){ hideModal('loginModal'); });
+$('#passInput').addEventListener('keydown', function(e){ if (e.key === 'Enter') tryLogin(); });
+$('#loginModal').addEventListener('click', function(e){ if (e.target === this) hideModal('loginModal'); });
+$('#logoutBtn').addEventListener('click', function(){
+  setAdmin(false);
+  toast('Вы вышли из админ-кабинета');
+  switchView('schedule');
+});
+
+/* ====== НАВИГАЦИЯ ПО НЕДЕЛЯМ ====== */
+$('#prevWeek').addEventListener('click', function(){ weekOffset--; renderSchedule(); });
+$('#nextWeek').addEventListener('click', function(){ weekOffset++; renderSchedule(); });
+$('#todayWeek').addEventListener('click', function(){ weekOffset = 0; renderSchedule(); });
+
+/* ====== РЕДАКТОР СМЕНЫ ====== */
+var editorMode = 'work';
+
+function openEditor(devId, dateK, wdIdx){
+  var dev = null;
+  for (var i = 0; i < state.developers.length; i++){
+    if (state.developers[i].id === devId){ dev = state.developers[i]; break; }
+  }
+  if (!dev) return;
+
+  editing = { devId: devId, date: dateK, wd: wdIdx };
+
+  $('#editorTitle').textContent = dev.name;
+  $('#editorSub').textContent = formatDayRu(dateK) + ', ' + formatDateRu(dateK);
+
+  var info = getCellInfo(dateK, wdIdx, dev);
+  var start = info.start || dev.startTime;
+  var end = info.end || dev.endTime;
+  editorMode = (info.type === 'off') ? 'off' : 'work';
+
+  $('#editStart').value = start;
+  $('#editEnd').value = end;
+
+  updateEditorUI();
+  showModal('editorModal');
+}
+
+function updateEditorUI(){
+  $('#modeWork').classList.toggle('active', editorMode === 'work');
+  $('#modeOff').classList.toggle('active', editorMode === 'off');
+  $('#timeGroup').style.display = (editorMode === 'work') ? '' : 'none';
+}
+
+$('#modeWork').addEventListener('click', function(){ editorMode = 'work'; updateEditorUI(); });
+$('#modeOff').addEventListener('click', function(){ editorMode = 'off'; updateEditorUI(); });
+
+$('#closeEditor').addEventListener('click', function(){ hideModal('editorModal'); editing = null; });
+$('#editorModal').addEventListener('click', function(e){ if (e.target === this){ hideModal('editorModal'); editing = null; } });
+
+$('#saveShift').addEventListener('click', function(){
+  if (!editing) return;
+  var dateK = editing.date;
+  var devId = editing.devId;
+  if (!state.overrides[dateK]) state.overrides[dateK] = {};
+
+  if (editorMode === 'off'){
+    state.overrides[dateK][devId] = { type: 'off' };
+  } else {
+    var s = $('#editStart').value || '09:00';
+    var e = $('#editEnd').value || '18:00';
+    state.overrides[dateK][devId] = { type: 'work', start: s, end: e };
+  }
+  saveState();
+  hideModal('editorModal');
+  editing = null;
+  renderAll();
+  toast('Смена сохранена');
+});
+
+$('#resetOverrideBtn').addEventListener('click', function(){
+  if (!editing) return;
+  var dateK = editing.date;
+  var devId = editing.devId;
+  if (state.overrides[dateK] && state.overrides[dateK][devId]){
+    delete state.overrides[dateK][devId];
+    if (Object.keys(state.overrides[dateK]).length === 0) delete state.overrides[dateK];
+    saveState();
+  }
+  hideModal('editorModal');
+  editing = null;
+  renderAll();
+  toast('Возвращено к графику разработчика');
+});
+
+$('#scheduleTable').addEventListener('click', function(e){
+  var btn = closestClass(e.target, 'cell-btn');
+  if (!btn) return;
+  if (!isAdmin){ toast('Изменять график может только администратор'); return; }
+  openEditor(
+    btn.getAttribute('data-dev'),
+    btn.getAttribute('data-date'),
+    parseInt(btn.getAttribute('data-wd'), 10)
+  );
+});
+
+/* ====== ДОБАВЛЕНИЕ РАЗРАБОТЧИКА ====== */
+renderDaysPicker($('#newDaysPicker'), [true,true,true,true,true,false,false], null);
+
+$('#addDevBtn').addEventListener('click', function(){
+  if (!isAdmin){ toast('Требуется вход администратора'); return; }
+  var name = $('#newName').value.trim();
+  var role = $('#newRole').value.trim();
+  var color = $('#newColor').value || '#4a7fc1';
+  var days = readDays($('#newDaysPicker'));
+  var startT = $('#newStart').value || '09:00';
+  var endT = $('#newEnd').value || '18:00';
+
+  if (!name){ toast('Введите имя разработчика'); $('#newName').focus(); return; }
+  if (days.filter(Boolean).length === 0 && !confirm('Не выбран ни один рабочий день. Продолжить?')) return;
+
+  state.developers.push({
+    id: uid(),
+    name: name,
+    role: role,
+    color: color,
+    workDays: days,
+    startTime: startT,
+    endTime: endT
+  });
+  saveState();
+
+  $('#newName').value = '';
+  $('#newRole').value = '';
+  $('#newColor').value = '#4a7fc1';
+  renderDaysPicker($('#newDaysPicker'), [true,true,true,true,true,false,false], null);
+
+  renderAll();
+  toast('Разработчик добавлен');
+});
+
+/* ====== УПРАВЛЕНИЕ РАЗРАБОТЧИКАМИ ====== */
+$('#adminDevList').addEventListener('click', function(e){
+  var btn = closestClass(e.target, 'btn');
+  if (!btn) return;
+  if (!isAdmin){ toast('Требуется вход администратора'); return; }
+  var action = btn.getAttribute('data-action');
+  var id = btn.getAttribute('data-id');
+  if (!action || !id) return;
+
+  var dev = null;
+  for (var i = 0; i < state.developers.length; i++){
+    if (state.developers[i].id === id){ dev = state.developers[i]; break; }
+  }
+  if (!dev) return;
+
+  if (action === 'edit') openEditDev(dev.id);
+  else if (action === 'delete') deleteDev(dev.id);
+});
+
+function openEditDev(id){
+  var dev = null;
+  for (var i = 0; i < state.developers.length; i++){
+    if (state.developers[i].id === id){ dev = state.developers[i]; break; }
+  }
+  if (!dev) return;
+  editingDevId = id;
+
+  $('#editName').value = dev.name;
+  $('#editRole').value = dev.role;
+  $('#editColor').value = dev.color;
+  $('#editDevStart').value = dev.startTime;
+  $('#editDevEnd').value = dev.endTime;
+
+  renderDaysPicker($('#editDaysPicker'), dev.workDays.slice(), null);
+  showModal('editDevModal');
+}
+
+$('#cancelEditDev').addEventListener('click', function(){ hideModal('editDevModal'); editingDevId = null; });
+$('#editDevModal').addEventListener('click', function(e){ if (e.target === this){ hideModal('editDevModal'); editingDevId = null; } });
+
+$('#saveEditDev').addEventListener('click', function(){
+  if (!editingDevId) return;
+  var name = $('#editName').value.trim();
+  if (!name){ toast('Имя не может быть пустым'); return; }
+  var role = $('#editRole').value.trim();
+  var color = $('#editColor').value || '#4a7fc1';
+  var days = readDays($('#editDaysPicker'));
+  var startT = $('#editDevStart').value || '09:00';
+  var endT = $('#editDevEnd').value || '18:00';
+
+  for (var i = 0; i < state.developers.length; i++){
+    if (state.developers[i].id === editingDevId){
+      state.developers[i].name = name;
+      state.developers[i].role = role;
+      state.developers[i].color = color;
+      state.developers[i].workDays = days;
+      state.developers[i].startTime = startT;
+      state.developers[i].endTime = endT;
+      break;
+    }
+  }
+  saveState();
+  hideModal('editDevModal');
+  editingDevId = null;
+  renderAll();
+  toast('Данные сохранены');
+});
+
+function deleteDev(id){
+  var dev = null;
+  for (var i = 0; i < state.developers.length; i++){
+    if (state.developers[i].id === id){ dev = state.developers[i]; break; }
+  }
+  if (!dev) return;
+  if (!confirm('Удалить разработчика «' + dev.name + '»?')) return;
+
+  state.developers = state.developers.filter(function(d){ return d.id !== id; });
+  // очищаем оверрайды этого разработчика
+  for (var k in state.overrides){
+    if (!state.overrides.hasOwnProperty(k)) continue;
+    if (state.overrides[k][id]){
+      delete state.overrides[k][id];
+      if (Object.keys(state.overrides[k]).length === 0) delete state.overrides[k];
+    }
+  }
+  saveState();
+  renderAll();
+  toast('Разработчик удалён');
+}
+
+/* ====== ОПАСНАЯ ЗОНА ====== */
+$('#clearOverridesBtn').addEventListener('click', function(){
+  if (!isAdmin){ toast('Требуется вход администратора'); return; }
+  if (!confirm('Сбросить все ручные изменения графика? Дни и время разработчиков сохранятся.')) return;
+  state.overrides = {};
+  saveState();
+  renderAll();
+  toast('Ручные изменения сброшены');
+});
+
+$('#resetAllBtn').addEventListener('click', function(){
+  if (!isAdmin){ toast('Требуется вход администратора'); return; }
+  if (!confirm('Удалить ВСЁ: разработчиков и график? Это действие нельзя отменить.')) return;
+  storage.remove(STORE_KEY);
+  state = emptyState();
+  saveState();
+  renderAll();
+  toast('Все данные удалены');
+});
+
+/* ====== СТАРТ ====== */
+document.body.classList.toggle('is-admin', isAdmin);
+renderAll();
+
+})();
+</script>
+</body>
+</html>
